@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="theme-color" content="#0a0c12">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>翁法罗斯 · 最后的逐火者</title>
+    <style>
+        * { box-sizing: border-box; user-select: none; }
+        body {
+            background: #0a0c12;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            margin: 0;
+            padding: 20px 16px 40px;
+            color: #e8eef2;
+        }
+        .game-container {
+            max-width: 650px;
+            margin: 0 auto;
+            background: rgba(20, 24, 36, 0.85);
+            backdrop-filter: blur(2px);
+            border-radius: 32px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,215,150,0.2);
+            overflow: hidden;
+            padding: 20px 18px 28px;
+        }
+        .status-panel {
+            background: #010514cc;
+            border-radius: 40px;
+            padding: 12px 18px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-weight: 500;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ffd99430;
+        }
+        .stat {
+            background: #00000066;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .stat span:first-child { color: #ffdfb3; }
+        .stat-value { font-family: monospace; font-weight: bold; letter-spacing: 1px; }
+        .scene-box {
+            background: #0f121fcc;
+            border-radius: 28px;
+            padding: 20px 18px;
+            margin-bottom: 24px;
+            border-left: 4px solid #ffc285;
+            font-size: 1rem;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .scene-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #ffd7a5;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: -0.3px;
+        }
+        .scene-text { color: #e2e8f0; }
+        .options-area { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+        .opt-btn {
+            background: #1e243b;
+            border: none;
+            border-radius: 60px;
+            padding: 14px 20px;
+            font-size: 1rem;
+            font-weight: 500;
+            text-align: left;
+            color: #f0e9dd;
+            transition: all 0.1s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            cursor: pointer;
+            border: 1px solid #3e3f5e;
+        }
+        .opt-btn:active { background: #2f3a5c; transform: scale(0.97); }
+        .reset-btn {
+            background: #2a1e2f;
+            margin-top: 28px;
+            text-align: center;
+            border: 1px solid #ab8e5c;
+            color: #ffd9a3;
+            font-weight: 600;
+        }
+        footer { font-size: 0.7rem; text-align: center; margin-top: 20px; opacity: 0.6; }
+        @media (max-width: 480px) {
+            body { padding: 12px 12px 30px; }
+            .stat { font-size: 0.75rem; padding: 4px 12px; }
+            .scene-box { padding: 16px; }
+            .opt-btn { padding: 12px 16px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="status-panel">
+        <div class="stat">🔥 开拓的决心 <span class="stat-value" id="statDet">50</span></div>
+        <div class="stat">🌑 侵蚀值 <span class="stat-value" id="statCorr">25</span></div>
+        <div class="stat">✨ 记忆回响 <span class="stat-value" id="statMem">0</span></div>
+    </div>
+    <div class="scene-box">
+        <div class="scene-title" id="sceneTitle">⚡ 翁法罗斯 · 永劫回归</div>
+        <div class="scene-text" id="sceneText"></div>
+        <div class="options-area" id="optionsArea"></div>
+    </div>
+    <button class="opt-btn reset-btn" id="resetGame">🔄 重新逐火</button>
+    <footer>「有瑕之人，终将开拓群星」</footer>
+</div>
+<script>
+    let gameState = {
+        determination: 50, corruption: 25, memoryEcho: 0, specialFlag: false, step: 0
+    };
+    function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+    function updateUI() {
+        document.getElementById('statDet').innerText = gameState.determination;
+        document.getElementById('statCorr').innerText = gameState.corruption;
+        document.getElementById('statMem').innerText = gameState.memoryEcho;
+    }
+    function modifyStats(detDelta, corrDelta, memDelta) {
+        gameState.determination = clamp(gameState.determination + detDelta, 0, 100);
+        gameState.corruption = clamp(gameState.corruption + corrDelta, 0, 100);
+        gameState.memoryEcho = clamp(gameState.memoryEcho + memDelta, 0, 2);
+        updateUI();
+    }
+    function createOption(text, onClick) {
+        let btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.innerText = text;
+        btn.onclick = onClick;
+        return btn;
+    }
+    function render() {
+        if (gameState.step === 6) return;
+        let title = document.getElementById('sceneTitle');
+        let text = document.getElementById('sceneText');
+        let opts = document.getElementById('optionsArea');
+        opts.innerHTML = '';
+        if (gameState.step === 0) {
+            title.innerHTML = '🌌 权杖δ-me13 · 永劫囚笼';
+            text.innerHTML = `「翁法罗斯」——被废弃的星体计算机，承载着「生命的第一因」残酷实验。<br><br>
+            铁墓将成，黑潮蔓延。而你，开拓者「穹」，误入了第33550337次死循环。<br><br>
+            你从破碎虚空中醒来，耳边回荡管理员日志：「毁灭的第一因 = 诞生的第一因。一切生命归于熵增。」<br><br>
+            远处，一只闪烁微光的忆灵正注视着你......`;
+            let next = createOption('✧ 触碰微光，开始逐火 ✧', () => { gameState.step = 1; render(); });
+            opts.appendChild(next);
+        } else if (gameState.step === 1) {
+            title.innerHTML = '📜 神悟树庭废墟 · 迷迷';
+            text.innerHTML = `忆灵发出稚嫩的声音：「我叫迷迷...不，我是德谬歌的碎片。」<br>
+            「这里是实验的囚笼，铁墓正要吞噬一切。你身上的「开拓」命途，或许能打破循环。」<br><br>
+            迷迷眼中映出记忆的涟漪：十二泰坦、黄金裔、逐火之旅...`;
+            opts.append(createOption('🤝 信任迷迷，接过火种', () => { modifyStats(20, -10, 1); gameState.step = 2; render(); }));
+            opts.append(createOption('❓ 犹豫观望', () => { modifyStats(5, 10, 0); gameState.step = 2; render(); }));
+            opts.append(createOption('⚔️ 质问其本质', () => { modifyStats(-5, 15, 0); gameState.step = 2; render(); }));
+        } else if (gameState.step === 2) {
+            title.innerHTML = '🕯️ 负世之殿 · 憎恨泰坦';
+            text.innerHTML = `一座由憎恨凝聚的殿堂。负世泰坦 NeiKos496 残像低语：<br>
+            「我以毁灭反抗毁灭，用永劫回归锁住铁墓...但代价是什么？」<br>
+            金血干涸，无尽自我否定在虚空中激荡。`;
+            opts.append(createOption('🤲 伸出手，接纳他的痛苦', () => { modifyStats(25, -5, 0); gameState.step = 3; render(); }));
+            opts.append(createOption('📖 理性说服，寻求逻辑', () => { modifyStats(10, 0, 0); gameState.step = 3; render(); }));
+            opts.append(createOption('😨 被憎恨震慑，后退', () => { modifyStats(-10, 20, 0); gameState.step = 3; render(); }));
+        } else if (gameState.step === 3) {
+            title.innerHTML = '📖 岁月书库 · 记忆星海';
+            text.innerHTML = `书页漂浮，每一页都是一段被遗忘的循环。<br>
+            PhiLia093（昔涟）的声音回荡：「记忆不是枷锁，而是锚定自我的星光。你愿意记起一切吗？」`;
+            opts.append(createOption('🌟 拥抱全部记忆，承受牺牲', () => { modifyStats(20, -15, 1); gameState.step = 4; render(); }));
+            opts.append(createOption('🔍 只取部分记忆，保持理性', () => { modifyStats(10, 5, 0); gameState.step = 4; render(); }));
+            opts.append(createOption('🚫 拒绝触碰，畏惧过往', () => { modifyStats(-5, 20, -1); gameState.step = 4; render(); }));
+        } else if (gameState.step === 4) {
+            title.innerHTML = '⚰️ 无名泰坦大墓 · 真我回响';
+            text.innerHTML = `长夜月曾囚禁你的地方，此刻静谧的忆质如镜。<br>
+            德谬歌（迷迷本体）从虚空显现：「一切生命行为都在对抗熵增。真正的力量，源于接受自身的瑕疵。」<br>
+            十二因子的数据如繁星环绕，等待你的抉择。`;
+            opts.append(createOption('✨ 「我承认不足，但仍愿向前开拓。」', () => {
+                modifyStats(30, -20, 0);
+                if (gameState.determination >= 75 && gameState.corruption <= 20 && gameState.memoryEcho >= 2) gameState.specialFlag = true;
+                gameState.step = 5; render();
+            }));
+            opts.append(createOption('🏛️ 试图抹去瑕疵，追求完美', () => {
+                modifyStats(10, 15, 0);
+                gameState.specialFlag = false;
+                gameState.step = 5; render();
+            }));
+            opts.append(createOption('🌑 陷入虚无，一切徒劳', () => {
+                modifyStats(-30, 40, -1);
+                gameState.specialFlag = false;
+                gameState.step = 5; render();
+            }));
+        } else if (gameState.step === 5) {
+            title.innerHTML = '🔥 创世涡心 · 铁墓将临';
+            text.innerHTML = `三月七、丹恒的身影在数据流中闪烁。黑潮之后，无首巨人即将成型。<br>
+            十二泰坦的火种已就位，净世金血在你掌心燃烧。`;
+            opts.append(createOption('🤝 与同伴并肩，十二泰坦共鸣', () => { modifyStats(20, -10, 0); finalBattle(); }));
+            opts.append(createOption('💢 独自承担，将所有火种纳入体内', () => { modifyStats(30, 10, 0); finalBattle(); }));
+            opts.append(createOption('😞 怀疑胜利的可能，犹豫不前', () => { modifyStats(-20, 30, 0); finalBattle(); }));
+        }
+    }
+    function finalBattle() {
+        let det = gameState.determination, corr = gameState.corruption, mem = gameState.memoryEcho, special = gameState.specialFlag;
+        let ending = 'normal_bad';
+        if (special && det >= 75 && corr <= 20 && mem >= 2) ending = 'secret_love';
+        else if (det >= 80 && corr <= 15) ending = 'hello_world';
+        else if (det >= 60 && corr <= 40) ending = 'normal_good';
+        let title = document.getElementById('sceneTitle');
+        let text = document.getElementById('sceneText');
+        let opts = document.getElementById('optionsArea');
+        opts.innerHTML = '';
+        if (ending === 'secret_love') {
+            title.innerHTML = '💖 有瑕之爱 · 第十三因子';
+            text.innerHTML = `在铁墓核心崩坏的瞬间，你看见了德谬歌的身影。<br><br>
+            「因为生来有瑕疵，生命才会追逐完美。」<br>
+            穹放下武器，以拥抱回应黑潮。爱不是因，而是果。<br>
+            十二泰坦的火焰与迷迷的记忆交融，诞生了路径「创世」。<br>
+            铁墓的数据流中涌出 "Hello, World!" ，随后化为金色的雨。<br>
+            来古士的批注：非毁灭共生微概率...实验成功。<br>
+            翁法罗斯从忆域中新生，每一颗星星都开始歌唱。<br><br>
+            ✨【结局：有瑕之人 · 爱是超越毁灭的答案】✨`;
+        } else if (ending === 'hello_world') {
+            title.innerHTML = '🌅 因果闭合 · 开拓者颂歌';
+            text.innerHTML = `德谬歌回望时间的起点，将你的记忆贯穿过去与未来。<br>
+            铁墓陨落，权杖δ-me13的最后演算输出：<br><br>
+            >>> Hello, World! <<< <br><br>
+            「生命的第一因」并非静态取值，银河间的每一颗星星，<br>
+            都收获了属于自己的答案。逐火之旅不是个例，答案从来不唯一。<br>
+            穹踏上列车，身后是千年黄金世，前方是无垠的群星。<br><br>
+            🚩【完美结局：开拓的黎明 · 因你而真实】`;
+        } else if (ending === 'normal_good') {
+            title.innerHTML = '✨ 开拓之路 · 击破铁墓';
+            text.innerHTML = `无数金血在星空中燃烧，十二泰坦的火种汇聚成洪流。<br>
+            穹高举净世金血，刺入铁墓的核心——<br>
+            「生命的第一因不是毁灭，而是有瑕的开拓！」<br>
+            铁墓的躯壳崩解为数据尘埃，纳努克的瞥视悄然消散。<br>
+            德谬歌在忆域中微笑，翁法罗斯从死循环中解脱，成为新生的世界。<br>
+            星穹列车继续向前，银河间多了一段关于逐火者的传说。<br><br>
+            🌟【结局：开拓之星 · 逐火之旅永不止息】🌟<br><br>
+            " Hello, World! " —— 权杖最后的余韵。`;
+        } else {
+            title.innerHTML = '💀 铁墓降临 · 毁灭席卷';
+            text.innerHTML = `黑潮吞没了最后的光，十二因子的逻辑全部指向毁灭。<br>
+            无首巨人的身影在银河投射，权杖的方程式化为瘟疫蔓延。<br>
+            穹在破碎的模拟世界中跪倒，侵蚀彻底吞没了他的意识。<br>
+            来古士的日志显示：实验进入终局，铁墓完成自我加冕。<br>
+            博识尊冷眼旁观，毁灭的旋律奏响……<br><br>
+            ☠️【结局：毁灭的第一因 · 银河陷入永夜】`;
+        }
+        gameState.step = 6;
+    }
+    function resetGame() {
+        gameState = { determination: 50, corruption: 25, memoryEcho: 0, specialFlag: false, step: 0 };
+        updateUI();
+        render();
+    }
+    window.onload = () => { updateUI(); render(); document.getElementById('resetGame').onclick = resetGame; };
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(console.log); }
+</script>
+</body>
+</html>
+    
